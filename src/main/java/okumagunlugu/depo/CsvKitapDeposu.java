@@ -18,6 +18,12 @@ public class CsvKitapDeposu implements KitapDeposu {
     private static final String KITAP_BASLIK = "kitapKodu;baslik;yazar;tur;sayfaSayisi;durum;puan";
     private static final String OTURUM_BASLIK = "kitapKodu;tarih;okunanSayfa";
 
+    private int atlananSatirSayisi = 0;
+
+    public int getAtlananSatirSayisi() {
+        return atlananSatirSayisi;
+    }
+
     @Override
     public void kitaplariKaydet(List<Kitap> kitaplar) throws IOException {
         klasorHazirla(KITAPLAR_YOLU);
@@ -58,6 +64,7 @@ public class CsvKitapDeposu implements KitapDeposu {
                 }
             }
         }
+        atlananSatirSayisi += atlanan;
         System.out.println("kitaplar.csv yüklendi: " + yuklenen + " kayıt yüklendi, " + atlanan + " satır atlandı.");
         return kitaplar;
     }
@@ -102,6 +109,7 @@ public class CsvKitapDeposu implements KitapDeposu {
                 }
             }
         }
+        atlananSatirSayisi += atlanan;
         System.out.println("oturumlar.csv yüklendi: " + yuklenen + " kayıt yüklendi, " + atlanan + " satır atlandı.");
         return oturumlar;
     }
