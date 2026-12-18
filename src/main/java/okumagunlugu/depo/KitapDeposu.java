@@ -1,7 +1,7 @@
-package depo;
+package okumagunlugu.depo;
 
-import model.Kitap;
-import model.OkumaOturumu;
+import okumagunlugu.model.Kitap;
+import okumagunlugu.model.OkumaOturumu;
 
 import java.io.IOException;
 import java.util.List;
