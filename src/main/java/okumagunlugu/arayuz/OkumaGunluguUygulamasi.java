@@ -13,6 +13,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -31,6 +32,7 @@ import okumagunlugu.model.Tur;
 import okumagunlugu.servis.Kitaplik;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -144,10 +146,16 @@ public class OkumaGunluguUygulamasi extends Application {
         Button ekleButonu = new Button("Kitap Ekle");
         ekleButonu.setOnAction(e -> kitapEkleDiyaloguAc());
 
+        Button oturumButonu = new Button("Oturum Ekle");
+        oturumButonu.setOnAction(e -> oturumEkleDiyaloguAc());
+
+        Button puanButonu = new Button("Puan Ver");
+        puanButonu.setOnAction(e -> puanVerDiyaloguAc());
+
         Button silButonu = new Button("Seçili Kitabı Sil");
         silButonu.setOnAction(e -> seciliKitabiSil());
 
-        HBox cubuk = new HBox(10, ekleButonu, silButonu);
+        HBox cubuk = new HBox(10, ekleButonu, oturumButonu, puanButonu, silButonu);
         cubuk.setAlignment(Pos.CENTER_LEFT);
         cubuk.setPadding(new Insets(10, 0, 0, 0));
         return cubuk;
@@ -222,6 +230,109 @@ public class OkumaGunluguUygulamasi extends Application {
                 uyariGoster(Alert.AlertType.WARNING, "Eklenemedi", hata.getMessage());
             }
         });
+    }
+
+    private void oturumEkleDiyaloguAc() {
+        Kitap secili = kitapTablosu.getSelectionModel().getSelectedItem();
+        if (secili == null) {
+            uyariGoster(Alert.AlertType.INFORMATION, "Seçim Yok", "Lütfen oturum eklemek için tablodan bir kitap seçin.");
+            return;
+        }
+
+        Dialog<Boolean> diyalog = new Dialog<>();
+        diyalog.setTitle("Okuma Oturumu Ekle");
+        diyalog.setHeaderText(secili.getBaslik() + " (" + secili.getKitapKodu() + ")");
+
+        ButtonType kaydetButonTipi = new ButtonType("Ekle", ButtonBar.ButtonData.OK_DONE);
+        diyalog.getDialogPane().getButtonTypes().addAll(kaydetButonTipi, ButtonType.CANCEL);
+
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(10);
+        form.setPadding(new Insets(16));
+
+        DatePicker tarihAlani = new DatePicker(LocalDate.now());
+        TextField sayfaAlani = new TextField();
+        sayfaAlani.setPromptText("Ör. 30");
+
+        form.add(new Label("Tarih:"), 0, 0);
+        form.add(tarihAlani, 1, 0);
+        form.add(new Label("Okunan Sayfa:"), 0, 1);
+        form.add(sayfaAlani, 1, 1);
+
+        diyalog.getDialogPane().setContent(form);
+
+        diyalog.setResultConverter(buton -> {
+            if (buton == kaydetButonTipi) {
+                try {
+                    LocalDate tarih = tarihAlani.getValue();
+                    int okunanSayfa = Integer.parseInt(sayfaAlani.getText().trim());
+                    kitaplik.oturumEkle(secili.getKitapKodu(), tarih, okunanSayfa);
+                    verileriKaydet();
+                    tabloGuncelle();
+                    uyariGoster(
+                            Alert.AlertType.INFORMATION,
+                            "Oturum Eklendi",
+                            secili.getBaslik() + " için " + okunanSayfa + " sayfalık okuma oturumu kaydedildi."
+                    );
+                    return true;
+                } catch (NumberFormatException hata) {
+                    uyariGoster(Alert.AlertType.WARNING, "Geçersiz Sayfa", "Okunan sayfa tam sayı olmalıdır.");
+                    return false;
+                } catch (IllegalArgumentException | IllegalStateException hata) {
+                    uyariGoster(Alert.AlertType.WARNING, "Eklenemedi", hata.getMessage());
+                    return false;
+                }
+            }
+            return false;
+        });
+
+        diyalog.showAndWait();
+    }
+
+    private void puanVerDiyaloguAc() {
+        Kitap secili = kitapTablosu.getSelectionModel().getSelectedItem();
+        if (secili == null) {
+            uyariGoster(Alert.AlertType.INFORMATION, "Seçim Yok", "Lütfen puan vermek için tablodan bir kitap seçin.");
+            return;
+        }
+
+        Dialog<Boolean> diyalog = new Dialog<>();
+        diyalog.setTitle("Puan Ver");
+        diyalog.setHeaderText(secili.getBaslik() + " (" + secili.getKitapKodu() + ")");
+
+        ButtonType kaydetButonTipi = new ButtonType("Kaydet", ButtonBar.ButtonData.OK_DONE);
+        diyalog.getDialogPane().getButtonTypes().addAll(kaydetButonTipi, ButtonType.CANCEL);
+
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(10);
+        form.setPadding(new Insets(16));
+
+        ComboBox<Integer> puanAlani = new ComboBox<>(FXCollections.observableArrayList(1, 2, 3, 4, 5));
+        puanAlani.setValue(secili.getPuan() > 0 ? secili.getPuan() : 5);
+
+        form.add(new Label("Puan (1-5):"), 0, 0);
+        form.add(puanAlani, 1, 0);
+
+        diyalog.getDialogPane().setContent(form);
+
+        diyalog.setResultConverter(buton -> {
+            if (buton == kaydetButonTipi) {
+                try {
+                    kitaplik.puanVer(secili.getKitapKodu(), puanAlani.getValue());
+                    verileriKaydet();
+                    tabloGuncelle();
+                    return true;
+                } catch (IllegalArgumentException | IllegalStateException hata) {
+                    uyariGoster(Alert.AlertType.WARNING, "Puan Verilemedi", hata.getMessage());
+                    return false;
+                }
+            }
+            return false;
+        });
+
+        diyalog.showAndWait();
     }
 
     private void seciliKitabiSil() {
