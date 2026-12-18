@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 public class OkumaGunluguUygulamasi extends Application {
@@ -52,6 +53,7 @@ public class OkumaGunluguUygulamasi extends Application {
     private ComboBox<String> turSecimi;
     private ComboBox<String> durumSecimi;
     private ComboBox<String> siralamaSecimi;
+    private Label ozetEtiketi;
 
     @Override
     public void start(Stage pencere) {
@@ -77,9 +79,12 @@ public class OkumaGunluguUygulamasi extends Application {
         kitapTablosu.setItems(gosterilenKitaplar);
         anaDuzen.setCenter(kitapTablosu);
 
-        // Alt alan: işlem butonları
+        // Alt alan: işlem butonları + özet satırı
         HBox islemCubugu = islemCubuguOlustur();
-        anaDuzen.setBottom(islemCubugu);
+        ozetEtiketi = new Label();
+        ozetEtiketi.setStyle("-fx-font-size: 13px; -fx-padding: 6 0 0 0;");
+        VBox altKisim = new VBox(4, islemCubugu, ozetEtiketi);
+        anaDuzen.setBottom(altKisim);
 
         tabloGuncelle();
 
@@ -155,7 +160,10 @@ public class OkumaGunluguUygulamasi extends Application {
         Button silButonu = new Button("Seçili Kitabı Sil");
         silButonu.setOnAction(e -> seciliKitabiSil());
 
-        HBox cubuk = new HBox(10, ekleButonu, oturumButonu, puanButonu, silButonu);
+        Button ozetButonu = new Button("Tür Bazlı Özet");
+        ozetButonu.setOnAction(e -> ozetDiyaloguAc());
+
+        HBox cubuk = new HBox(10, ekleButonu, oturumButonu, puanButonu, silButonu, ozetButonu);
         cubuk.setAlignment(Pos.CENTER_LEFT);
         cubuk.setPadding(new Insets(10, 0, 0, 0));
         return cubuk;
@@ -398,6 +406,7 @@ public class OkumaGunluguUygulamasi extends Application {
         }
 
         gosterilenKitaplar.setAll(sonuc);
+        ozetGuncelle();
     }
 
     private void verileriYukle() {
@@ -466,6 +475,36 @@ public class OkumaGunluguUygulamasi extends Application {
                 kodSutunu, baslikSutunu, yazarSutunu, turSutunu, sayfaSutunu, durumSutunu, puanSutunu
         );
         return tablo;
+    }
+
+    private void ozetGuncelle() {
+        int toplamKitap = kitaplik.getKitaplar().size();
+        int toplamOturum = kitaplik.getOturumlar().size();
+        int toplamSayfa = 0;
+        for (OkumaOturumu oturum : kitaplik.getOturumlar()) {
+            toplamSayfa += oturum.okunanSayfa();
+        }
+        ozetEtiketi.setText(
+                "Toplam: " + toplamKitap + " kitap  |  "
+                        + toplamOturum + " okuma oturumu  |  "
+                        + "Toplam okunan: " + toplamSayfa + " sayfa"
+        );
+    }
+
+    private void ozetDiyaloguAc() {
+        Map<Tur, Integer> dagilim = kitaplik.turBazindaOkunanSayfa();
+        StringBuilder metin = new StringBuilder();
+        if (dagilim.isEmpty()) {
+            metin.append("Henüz kayıtlı okuma oturumu bulunmuyor.");
+        } else {
+            for (Map.Entry<Tur, Integer> giris : dagilim.entrySet()) {
+                metin.append(giris.getKey().getGorunenAd())
+                        .append(": ")
+                        .append(giris.getValue())
+                        .append(" sayfa\n");
+            }
+        }
+        uyariGoster(Alert.AlertType.INFORMATION, "Tür Bazında Okunan Sayfalar", metin.toString());
     }
 
     private void uyariGoster(Alert.AlertType tip, String baslik, String mesaj) {
