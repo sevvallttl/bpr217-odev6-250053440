@@ -10,12 +10,16 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -31,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 public class OkumaGunluguUygulamasi extends Application {
 
@@ -69,6 +74,10 @@ public class OkumaGunluguUygulamasi extends Application {
         gosterilenKitaplar = FXCollections.observableArrayList();
         kitapTablosu.setItems(gosterilenKitaplar);
         anaDuzen.setCenter(kitapTablosu);
+
+        // Alt alan: işlem butonları
+        HBox islemCubugu = islemCubuguOlustur();
+        anaDuzen.setBottom(islemCubugu);
 
         tabloGuncelle();
 
@@ -115,7 +124,6 @@ public class OkumaGunluguUygulamasi extends Application {
             siralamaSecimi.setValue("Varsayılan (Kod)");
         });
 
-        // Değişiklik oldukça tabloyu anında güncelle
         aramaKutusu.textProperty().addListener((obs, eski, yeni) -> tabloGuncelle());
         turSecimi.valueProperty().addListener((obs, eski, yeni) -> tabloGuncelle());
         durumSecimi.valueProperty().addListener((obs, eski, yeni) -> tabloGuncelle());
@@ -130,6 +138,123 @@ public class OkumaGunluguUygulamasi extends Application {
         );
         cubuk.setAlignment(Pos.CENTER_LEFT);
         return cubuk;
+    }
+
+    private HBox islemCubuguOlustur() {
+        Button ekleButonu = new Button("Kitap Ekle");
+        ekleButonu.setOnAction(e -> kitapEkleDiyaloguAc());
+
+        Button silButonu = new Button("Seçili Kitabı Sil");
+        silButonu.setOnAction(e -> seciliKitabiSil());
+
+        HBox cubuk = new HBox(10, ekleButonu, silButonu);
+        cubuk.setAlignment(Pos.CENTER_LEFT);
+        cubuk.setPadding(new Insets(10, 0, 0, 0));
+        return cubuk;
+    }
+
+    private void kitapEkleDiyaloguAc() {
+        Dialog<Kitap> diyalog = new Dialog<>();
+        diyalog.setTitle("Yeni Kitap Ekle");
+        diyalog.setHeaderText("Kitap bilgilerini girin");
+
+        ButtonType kaydetButonTipi = new ButtonType("Kaydet", ButtonBar.ButtonData.OK_DONE);
+        diyalog.getDialogPane().getButtonTypes().addAll(kaydetButonTipi, ButtonType.CANCEL);
+
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(10);
+        form.setPadding(new Insets(16));
+
+        TextField kodAlani = new TextField();
+        kodAlani.setPromptText("Ör. KT-008");
+        TextField baslikAlani = new TextField();
+        baslikAlani.setPromptText("Kitap adı");
+        TextField yazarAlani = new TextField();
+        yazarAlani.setPromptText("Yazar adı");
+        ComboBox<Tur> turAlani = new ComboBox<>(FXCollections.observableArrayList(Tur.values()));
+        turAlani.setValue(Tur.values()[0]);
+        TextField sayfaAlani = new TextField();
+        sayfaAlani.setPromptText("1 - 3000");
+
+        form.add(new Label("Kitap Kodu:"), 0, 0);
+        form.add(kodAlani, 1, 0);
+        form.add(new Label("Başlık:"), 0, 1);
+        form.add(baslikAlani, 1, 1);
+        form.add(new Label("Yazar:"), 0, 2);
+        form.add(yazarAlani, 1, 2);
+        form.add(new Label("Tür:"), 0, 3);
+        form.add(turAlani, 1, 3);
+        form.add(new Label("Sayfa Sayısı:"), 0, 4);
+        form.add(sayfaAlani, 1, 4);
+
+        diyalog.getDialogPane().setContent(form);
+
+        diyalog.setResultConverter(buton -> {
+            if (buton == kaydetButonTipi) {
+                try {
+                    int sayfa = Integer.parseInt(sayfaAlani.getText().trim());
+                    return new Kitap(
+                            kodAlani.getText().trim(),
+                            baslikAlani.getText().trim(),
+                            yazarAlani.getText().trim(),
+                            turAlani.getValue(),
+                            sayfa
+                    );
+                } catch (NumberFormatException hata) {
+                    uyariGoster(Alert.AlertType.WARNING, "Geçersiz Sayfa", "Sayfa sayısı tam sayı olmalıdır.");
+                    return null;
+                } catch (IllegalArgumentException hata) {
+                    uyariGoster(Alert.AlertType.WARNING, "Geçersiz Bilgi", hata.getMessage());
+                    return null;
+                }
+            }
+            return null;
+        });
+
+        Optional<Kitap> sonuc = diyalog.showAndWait();
+        sonuc.ifPresent(yeniKitap -> {
+            try {
+                kitaplik.kitapEkle(yeniKitap);
+                verileriKaydet();
+                tabloGuncelle();
+            } catch (IllegalArgumentException | IllegalStateException hata) {
+                uyariGoster(Alert.AlertType.WARNING, "Eklenemedi", hata.getMessage());
+            }
+        });
+    }
+
+    private void seciliKitabiSil() {
+        Kitap secili = kitapTablosu.getSelectionModel().getSelectedItem();
+        if (secili == null) {
+            uyariGoster(Alert.AlertType.INFORMATION, "Seçim Yok", "Lütfen silmek için tablodan bir kitap seçin.");
+            return;
+        }
+
+        Alert onay = new Alert(Alert.AlertType.CONFIRMATION);
+        onay.setTitle("Kitap Silme Onayı");
+        onay.setHeaderText(null);
+        onay.setContentText("\"" + secili.getBaslik() + "\" (" + secili.getKitapKodu() + ") kitabını silmek istiyor musunuz?");
+        Optional<ButtonType> cevap = onay.showAndWait();
+
+        if (cevap.isPresent() && cevap.get() == ButtonType.OK) {
+            kitaplik.kitapSil(secili.getKitapKodu());
+            verileriKaydet();
+            tabloGuncelle();
+        }
+    }
+
+    private void verileriKaydet() {
+        try {
+            depo.kitaplariKaydet(kitaplik.getKitaplar());
+            depo.oturumlariKaydet(kitaplik.getOturumlar());
+        } catch (IOException hata) {
+            uyariGoster(
+                    Alert.AlertType.ERROR,
+                    "Kaydetme Hatası",
+                    "Veriler CSV dosyasına kaydedilemedi: " + hata.getMessage()
+            );
+        }
     }
 
     private void tabloGuncelle() {
